@@ -88,9 +88,6 @@ def answer_followup(question: str, schema: ExplanationSchema) -> str:
     if any(w in q for w in ["confidence", "sure", "accurate", "trust"]):
         return (
             "This is a model estimate based on historical patterns. "
-            "It should be treated as one input to a decision, not a guarantee. "
-            "The explanation shows which factors drove this particular prediction, "
-            "but it does not prove causation."
         )
 
     if any(w in q for w in ["lime", "another method", "local"]):

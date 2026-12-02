@@ -59,26 +59,7 @@ def build_app(engine, X_test, y_test):
             with gr.Accordion("📊 Raw SHAP Values (technical)", open=False):
                 raw_shap_md = gr.Markdown("")
 
-        gr.Markdown("---\n### 💬 Ask a follow-up question")
-        with gr.Row():
-            followup = gr.Textbox(
-                placeholder="e.g. Why is the value so high? What if the income were lower?",
-                label="Your question",
-                scale=4,
-            )
-            ask_btn = gr.Button("Ask", scale=1)
-
-        answer_md = gr.Markdown("")
-
-        gr.Examples(
-            examples=[
-                ["Why is the value so high?"],
-                ["What if the median income were higher?"],
-                ["How confident is this prediction?"],
-                ["Show me the LIME explanation."],
-            ],
-            inputs=followup,
-        )
+        
 
         def on_explain(i):
             return explain_instance(i, engine, X_test, y_test)
@@ -95,7 +76,5 @@ def build_app(engine, X_test, y_test):
         def on_ask(q, s):
             return answer_followup(q, s)
 
-        ask_btn.click(fn=on_ask, inputs=[followup, schema_state], outputs=[answer_md])
-        followup.submit(fn=on_ask, inputs=[followup, schema_state], outputs=[answer_md])
 
     return demo
