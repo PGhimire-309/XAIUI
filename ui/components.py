@@ -6,8 +6,12 @@ from engine.schema import ExplanationSchema
 def factors_to_markdown(key_factors) -> str:
     if not key_factors:
         return "_No factors available._"
+
     lines = [
-        "| Factor | Effect on Prediction | Your Value | Population Percentile |",
+        "_Values below describe **this specific property**. "
+        "The percentile shows where it sits within the training population._",
+        "",
+        "| Factor | Effect on Prediction | This Property | Population Percentile |",
         "|---|---|---|---|",
     ]
     for kf in key_factors:

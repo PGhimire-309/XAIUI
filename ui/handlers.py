@@ -7,15 +7,40 @@ from ui.components import (
 )
 
 
-def explain_instance(idx, engine, X_test):
-    """Produce all UI outputs for a single instance."""
-    instance_df = X_test.iloc[[int(idx)]].copy()
+def explain_instance(idx, engine, X_test, y_test):
+    """Produce all UI outputs for a single instance, including ground truth."""
+    idx = int(idx)
+    instance_df = X_test.iloc[[idx]].copy()
+    ground_truth = float(y_test.iloc[idx])          # in 100k USD units
     schema = engine.generate(instance_df)
+
+    pred_val = schema.prediction.value
+    pred_display = schema.prediction.display_value
+    truth_display = f"${ground_truth * 100_000:,.0f}"
+    diff = pred_val - ground_truth
+    diff_display = f"${diff * 100_000:+,.0f}"
+    pct = abs(diff / ground_truth * 100) if ground_truth else 0.0
+
+    # Colour the difference by magnitude of relative error
+    if pct < 10:
+        colour = "#2e7d32"   # green — close
+    elif pct < 25:
+        colour = "#ef6c00"   # amber — moderate
+    else:
+        colour = "#c62828"   # red — far off
 
     prediction_md = (
         f"### Predicted Value: "
         f"<span style='font-size:2em;font-weight:700;color:#1a5c9e'>"
-        f"{schema.prediction.display_value}</span>"
+        f"{pred_display}</span>"
+        f"<br>"
+        f"<span style='color:#555'>"
+        f"Actual recorded value (ground truth): <b>{truth_display}</b>"
+        f"&nbsp;&nbsp;·&nbsp;&nbsp;"
+        f"Model error: "
+        f"<span style='color:{colour};font-weight:600'>"
+        f"{diff_display} ({pct:.1f}%)</span>"
+        f"</span>"
     )
 
     return (
