@@ -27,22 +27,23 @@ FEATURE_DISPLAY = {
 # --- Counterfactual realism ---
 # Only these features are allowed to change in a "what-if" scenario.
 # You cannot realistically change the latitude of a house.
-FEATURES_TO_VARY = ["MedInc", "AveRooms", "AveBedrms", "AveOccup"]
+FEATURES_TO_VARY = ["AveRooms", "AveBedrms"]
 
 # Realistic bounds for each variable feature.
 PERMITTED_RANGES = {
-    "MedInc":   [0.5, 15.0],
-    "AveRooms": [1.0, 15.0],
-    "AveBedrms": [1.0, 5.0],
-    "AveOccup": [1.0, 10.0],
+    "AveRooms":  [3.0, 7.5],   # cap at a plausible renovation
+    "AveBedrms": [1.0, 3.5],   # 1–4 bedrooms
 }
 
 # How far from the current prediction the "what-if" target should aim.
-CF_RAISE_OFFSET = (0.5, 1.5)   # was (0.3, 1.0)
-CF_LOWER_OFFSET = (-1.5, -0.5) # was (-1.0, -0.3)
+CF_LOWER_OFFSET = (-0.20, -0.05)   # aim for -$5k to -$20k
+CF_RAISE_OFFSET = (0.05, 0.20)
+
 CF_MAX_VALUE = 5.0
 CF_MIN_VALUE = 0.15
 CF_TOTAL = 3
+CF_GENETIC_TIMEOUT = 25  
+CF_RANDOM_TIMEOUT=25
 
 # --- UI ---
 NUM_TOP_FACTORS = 5
