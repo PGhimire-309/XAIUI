@@ -1,36 +1,36 @@
-"""All event handlers for the Gradio app. Pure logic, testable in isolation."""
+
 
 from engine.schema import ExplanationSchema
+from profiles.base import DatasetProfile
 from ui.components import (
     factors_to_markdown, counterfactuals_to_markdown,
     lime_to_markdown, raw_shap_to_markdown,
 )
 
 
-def explain_instance(idx, engine, X_test, y_test):
-    """Produce all UI outputs for a single instance, including ground truth."""
+def explain_instance(idx, engine, X_test, y_test, profile: DatasetProfile):
     idx = int(idx)
     instance_df = X_test.iloc[[idx]].copy()
-    ground_truth = float(y_test.iloc[idx])          # in 100k USD units
+    ground_truth = float(y_test.iloc[idx])
     schema = engine.generate(instance_df)
 
     pred_val = schema.prediction.value
     pred_display = schema.prediction.display_value
-    truth_display = f"${ground_truth * 100_000:,.0f}"
+    truth_display = profile.format_target(ground_truth)
     diff = pred_val - ground_truth
-    diff_display = f"${diff * 100_000:+,.0f}"
+    diff_display = profile.format_target(abs(diff))
+    sign = "+" if diff >= 0 else "−"
     pct = abs(diff / ground_truth * 100) if ground_truth else 0.0
 
-    # Colour the difference by magnitude of relative error
     if pct < 10:
-        colour = "#2e7d32"   # green — close
+        colour = "#2e7d32"
     elif pct < 25:
-        colour = "#ef6c00"   # amber — moderate
+        colour = "#ef6c00"
     else:
-        colour = "#c62828"   # red — far off
+        colour = "#c62828"
 
     prediction_md = (
-        f"### Predicted Value: "
+        f"### Predicted {profile.target_label.title()}: "
         f"<span style='font-size:2em;font-weight:700;color:#1a5c9e'>"
         f"{pred_display}</span>"
         f"<br>"
@@ -39,23 +39,23 @@ def explain_instance(idx, engine, X_test, y_test):
         f"&nbsp;&nbsp;·&nbsp;&nbsp;"
         f"Model error: "
         f"<span style='color:{colour};font-weight:600'>"
-        f"{diff_display} ({pct:.1f}%)</span>"
+        f"{sign}{diff_display} ({pct:.1f}%)</span>"
         f"</span>"
     )
 
     return (
         prediction_md,
         schema.summary_narrative,
-        factors_to_markdown(schema.key_factors),
-        counterfactuals_to_markdown(schema.counterfactuals),
+        factors_to_markdown(schema.key_factors, profile),
+        counterfactuals_to_markdown(schema.counterfactuals, profile),
         lime_to_markdown(schema.lime_weights),
         raw_shap_to_markdown(schema),
         schema,
     )
 
 
-def answer_followup(question: str, schema: ExplanationSchema) -> str:
-    """Rule-based follow-up handler. Swap for an LLM call in production."""
+def answer_followup(question: str, schema: ExplanationSchema,
+                    profile: DatasetProfile) -> str:
     if schema is None:
         return "Please explain an instance first, then ask a follow-up."
 
@@ -70,10 +70,9 @@ def answer_followup(question: str, schema: ExplanationSchema) -> str:
             for kf in top
         )
         return (
-            f"The prediction of {schema.prediction.display_value} "
-            f"is driven mainly by:\n\n{bullets}\n\n"
-            "These are the features with the largest SHAP contributions "
-            "for this specific instance."
+            f"The predicted {profile.target_label} of "
+            f"{schema.prediction.display_value} is driven mainly by:\n\n{bullets}\n\n"
+            "These are the features with the largest contributions for this instance."
         )
 
     if any(w in q for w in ["what if", "change", "counterfactual",
@@ -82,12 +81,15 @@ def answer_followup(question: str, schema: ExplanationSchema) -> str:
             return "No counterfactual scenarios are available for this instance."
         return (
             "Here are hypothetical, realistically-constrained scenarios:\n\n"
-            + counterfactuals_to_markdown(schema.counterfactuals)
+            + counterfactuals_to_markdown(schema.counterfactuals, profile)
         )
 
     if any(w in q for w in ["confidence", "sure", "accurate", "trust"]):
         return (
             "This is a model estimate based on historical patterns. "
+            "It should be treated as one input to a decision, not a guarantee. "
+            "The explanation shows which factors drove this particular prediction, "
+            "but it does not prove causation."
         )
 
     if any(w in q for w in ["lime", "another method", "local"]):
