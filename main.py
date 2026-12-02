@@ -22,7 +22,7 @@ def main():
     )
 
     print("Building UI...")
-    app = build_app(engine, bundle["X_test"])
+    app = build_app(engine, bundle["X_test"], bundle["y_test"])
 
     print(f"Launching on http://localhost:{SERVER_PORT}")
     app.launch(server_name="0.0.0.0", server_port=SERVER_PORT, share=False)

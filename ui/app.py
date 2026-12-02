@@ -19,7 +19,7 @@ CSS = """
 """
 
 
-def build_app(engine, X_test):
+def build_app(engine, X_test, y_test):
     with gr.Blocks(css=CSS, title=APP_TITLE) as demo:
         gr.Markdown(f"""
         # 🏠 {APP_TITLE}
@@ -81,7 +81,7 @@ def build_app(engine, X_test):
         )
 
         def on_explain(i):
-            return explain_instance(i, engine, X_test)
+            return explain_instance(i, engine, X_test, y_test)
 
         explain_btn.click(
             fn=on_explain,
