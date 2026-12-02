@@ -1,4 +1,4 @@
-"""The Explanation Schema — the rigid contract between engine and UI."""
+
 
 from dataclasses import dataclass, field, asdict
 from typing import Optional
@@ -15,17 +15,17 @@ class KeyFactor:
     feature: str
     display_name: str
     shap_value: float
-    direction: str           # "increases" | "decreases"
+    direction: str         
     raw_value: float
     percentile: Optional[float] = None
 
 
 @dataclass
 class CounterfactualBlock:
-    changes: list[dict]               # [{"feature": str, "from": float, "to": float}]
+    changes: list[dict]               
     new_prediction: float
     narrative: str
-    direction: str = "raise"          # "raise" | "lower"
+    direction: str = "raise"          
 
 
 @dataclass

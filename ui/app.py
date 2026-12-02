@@ -1,11 +1,9 @@
-"""Builds and returns the Gradio Blocks app."""
+
 
 import gradio as gr
 
-from config import (
-    APP_TITLE, SERVER_PORT, FEATURES_TO_VARY, PERMITTED_RANGES,
-    FEATURE_DISPLAY,
-)
+from config import SERVER_PORT
+from profiles.base import DatasetProfile
 from ui.handlers import explain_instance, answer_followup
 
 
@@ -19,17 +17,21 @@ CSS = """
 """
 
 
-def build_app(engine, X_test, y_test):
-    with gr.Blocks(css=CSS, title=APP_TITLE) as demo:
+def build_app(engine, X_test, y_test, profile: DatasetProfile):
+    title = f"{profile.name} — Explanation Layer"
+    varying = ", ".join(
+        profile.feature_display.get(f, f) for f in profile.features_to_vary
+    )
+
+    with gr.Blocks(css=CSS, title=title) as demo:
         gr.Markdown(f"""
-        # 🏠 {APP_TITLE}
+        # 🧠 {title}
         A rigid **Explanation Engine** (SHAP + LIME + DiCE + narrative) behind a
         context-aware UI with explanation cards, progressive disclosure,
         and conversational follow-ups.
 
         Counterfactuals are generated under **realistic constraints**:
-        only *{', '.join(FEATURE_DISPLAY[f] for f in FEATURES_TO_VARY)}* can vary,
-        within permitted ranges.
+        only *{varying}* can vary, within permitted ranges.
         """)
 
         schema_state = gr.State(value=None)
@@ -60,9 +62,8 @@ def build_app(engine, X_test, y_test):
                 raw_shap_md = gr.Markdown("")
 
         
-
         def on_explain(i):
-            return explain_instance(i, engine, X_test, y_test)
+            return explain_instance(i, engine, X_test, y_test, profile)
 
         explain_btn.click(
             fn=on_explain,
@@ -74,7 +75,7 @@ def build_app(engine, X_test, y_test):
         )
 
         def on_ask(q, s):
-            return answer_followup(q, s)
+            return answer_followup(q, s, profile)
 
 
     return demo

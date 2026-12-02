@@ -1,28 +1,18 @@
-"""Narrative generation with graceful fallback.
-
-Strategy:
-    1. If OPENAI_API_KEY is set, ask an OpenAI-compatible LLM for a 2-sentence summary.
-    2. Otherwise (or on any failure), use a deterministic template that is
-       grounded in the SHAP values — always safe, always offline.
-"""
 
 import os
 
-from config import FEATURE_DISPLAY
+from profiles.base import DatasetProfile
 
 
-def _fmt_usd(v: float) -> str:
-    return f"${v * 100_000:,.0f}"
-
-
-def _template_narrative(pred_value: float, key_factors) -> str:
+def _template_narrative(pred_value: float, key_factors, profile: DatasetProfile) -> str:
+    formatted = profile.format_target(pred_value)
     if not key_factors:
-        return f"The model predicts a value of {_fmt_usd(pred_value)}."
+        return f"The model predicts a {profile.target_label} of {formatted}."
 
     top = key_factors[0]
     direction = "raises" if top.shap_value > 0 else "lowers"
     sentences = [
-        f"The model predicts a value of {_fmt_usd(pred_value)}.",
+        f"The model predicts a {profile.target_label} of {formatted}.",
         f"The most influential factor is {top.display_name}, which {direction} the prediction.",
     ]
     if len(key_factors) > 1:
@@ -38,8 +28,7 @@ def _template_narrative(pred_value: float, key_factors) -> str:
     return " ".join(sentences)
 
 
-#def _llm_narrative(pred_value: float, key_factors) -> str:
-    """Optional: only called if OPENAI_API_KEY is set."""
+#def _llm_narrative(pred_value: float, key_factors, profile: DatasetProfile) -> str:
     from openai import OpenAI
 
     client = OpenAI(
@@ -49,19 +38,17 @@ def _template_narrative(pred_value: float, key_factors) -> str:
     model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
     factors_text = "\n".join(
-        f"- {kf.display_name}: SHAP {kf.shap_value:+.3f} "
+        f"- {kf.display_name}: contribution {kf.shap_value:+.3f} "
         f"({'raises' if kf.shap_value > 0 else 'lowers'} the prediction)"
         for kf in key_factors
     )
-
     prompt = (
-        "You are explaining a house price prediction to a non-technical person. "
-        "Write exactly 2 sentences. Do not use ML jargon like 'SHAP' or 'feature'. "
-        "Be factual — do not invent values.\n\n"
-        f"Predicted price: {_fmt_usd(pred_value)}\n"
+        f"You are explaining a {profile.name} model prediction to a non-technical "
+        f"person. Write exactly 2 sentences. Do not use ML jargon. "
+        f"Be factual — do not invent values.\n\n"
+        f"Predicted {profile.target_label}: {profile.format_target(pred_value)}\n"
         f"Key factors:\n{factors_text}"
     )
-
     resp = client.chat.completions.create(
         model=model,
         messages=[{"role": "user", "content": prompt}],
@@ -69,24 +56,39 @@ def _template_narrative(pred_value: float, key_factors) -> str:
         max_tokens=120,
     )
     return resp.choices[0].message.content.strip()
-#
 
-def generate_summary(pred_value: float, key_factors) -> str:
-    """Public entry point. Tries LLM, falls back to template."""
-    if 1==1:
+
+def generate_summary(pred_value, key_factors, profile: DatasetProfile) -> str:
+    if os.getenv("OPENAI_API_KEY"):
         try:
-            return _template_narrative(pred_value, key_factors)
+            return _template_narrative(pred_value, key_factors, profile)
         except Exception as e:
             print(f"[narrative] LLM failed, using template: {e}")
-    return _template_narrative(pred_value, key_factors)
+    return _template_narrative(pred_value, key_factors, profile)
 
 
-def counterfactual_narrative(changes, new_pred):
-    """Small deterministic narrative for a single counterfactual."""
+def counterfactual_narrative(changes, new_pred, profile: DatasetProfile) -> str:
+    """Build a per-change sentence; honour feature-specific verb templates."""
     parts = []
     for ch in changes:
-        label = FEATURE_DISPLAY.get(ch["feature"], ch["feature"])
-        parts.append(f"{label} from {ch['from']:.1f} to {ch['to']:.1f}")
+        feat = ch["feature"]
+        label = profile.feature_display.get(feat, feat)
+        verb_template = profile.feature_narrative_verbs.get(feat)
+
+        if verb_template:
+            parts.append(verb_template.format(
+                to=profile.format_feature(feat, ch["to"]),
+                **{"from": profile.format_feature(feat, ch["from"])},
+            ))
+        else:
+            parts.append(
+                f"{label} from "
+                f"{profile.format_feature(feat, ch['from'])} to "
+                f"{profile.format_feature(feat, ch['to'])}"
+            )
+
+    change_text = "; ".join(parts)
     return (
-        f"If {', '.join(parts)}, the predicted value becomes {_fmt_usd(new_pred)}."
+        f"If {change_text}, the predicted {profile.target_label} becomes "
+        f"{profile.format_target(new_pred)}."
     )
